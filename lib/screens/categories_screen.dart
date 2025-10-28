@@ -11,6 +11,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   final DBHelper dbHelper = DBHelper();
   final TextEditingController _controller = TextEditingController();
   List<Map<String, dynamic>> categories = [];
+  int? _editingId; // 🔹 ID de la catégorie en cours d'édition
 
   @override
   void initState() {
@@ -23,14 +24,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     setState(() => categories = data);
   }
 
-  void _addOrUpdateCategory({int? id}) async {
+  void _addOrUpdateCategory() async {
     if (_controller.text.isEmpty) return;
 
-    if (id == null) {
+    if (_editingId == null) {
+      // 🔹 Ajout
       await dbHelper.insertCategorie(_controller.text);
     } else {
-      await dbHelper.updateCategorie(id, _controller.text);
+      // 🔹 Modification
+      await dbHelper.updateCategorie(_editingId!, _controller.text);
+      _editingId = null;
     }
+
     _controller.clear();
     _loadCategories();
   }
@@ -51,10 +56,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: TextField(
               controller: _controller,
               decoration: InputDecoration(
-                labelText: 'Nom de la catégorie',
+                labelText: _editingId == null
+                    ? 'Nom de la catégorie'
+                    : 'Modifier la catégorie',
                 suffixIcon: IconButton(
-                  icon: Icon(Icons.add),
-                  onPressed: () => _addOrUpdateCategory(),
+                  icon: Icon(Icons.save),
+                  onPressed: _addOrUpdateCategory,
                 ),
               ),
             ),
@@ -69,18 +76,25 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => LivresScreen(categorieId: cat['id'], categorieNom: cat['nom']),
+                      builder: (_) => LivresScreen(
+                        categorieId: cat['id'],
+                        categorieNom: cat['nom'],
+                      ),
                     ),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                          icon: Icon(Icons.edit),
-                          onPressed: () {
-                            _controller.text = cat['nom'];
-                            _addOrUpdateCategory(id: cat['id']);
-                          }),
+                        icon: Icon(Icons.edit),
+                        onPressed: () {
+                          // 🔹 Pré-remplit le champ et prépare la modif
+                          _controller.text = cat['nom'];
+                          setState(() {
+                            _editingId = cat['id'];
+                          });
+                        },
+                      ),
                       IconButton(
                         icon: Icon(Icons.delete, color: Colors.red),
                         onPressed: () => _deleteCategory(cat['id']),

@@ -16,6 +16,7 @@ class _LivresScreenState extends State<LivresScreen> {
   final TextEditingController titreCtrl = TextEditingController();
   final TextEditingController auteurCtrl = TextEditingController();
   List<Map<String, dynamic>> livres = [];
+  int? _editingLivreId; // 🔹 ID du livre en cours d'édition
 
   @override
   void initState() {
@@ -28,13 +29,24 @@ class _LivresScreenState extends State<LivresScreen> {
     setState(() => livres = data);
   }
 
-  void _addOrUpdateLivre({int? id}) async {
+  void _addOrUpdateLivre() async {
     if (titreCtrl.text.isEmpty || auteurCtrl.text.isEmpty) return;
 
-    if (id == null) {
-      await dbHelper.insertLivre(titreCtrl.text, auteurCtrl.text, widget.categorieId);
+    if (_editingLivreId == null) {
+      // 🔹 Ajout
+      await dbHelper.insertLivre(
+        titreCtrl.text,
+        auteurCtrl.text,
+        widget.categorieId,
+      );
     } else {
-      await dbHelper.updateLivre(id, titreCtrl.text, auteurCtrl.text);
+      // 🔹 Modification
+      await dbHelper.updateLivre(
+        _editingLivreId!,
+        titreCtrl.text,
+        auteurCtrl.text,
+      );
+      _editingLivreId = null;
     }
 
     titreCtrl.clear();
@@ -57,9 +69,29 @@ class _LivresScreenState extends State<LivresScreen> {
             padding: EdgeInsets.all(8),
             child: Column(
               children: [
-                TextField(controller: titreCtrl, decoration: InputDecoration(labelText: 'Titre')),
-                TextField(controller: auteurCtrl, decoration: InputDecoration(labelText: 'Auteur')),
-                ElevatedButton(onPressed: () => _addOrUpdateLivre(), child: Text('Ajouter / Modifier')),
+                TextField(
+                  controller: titreCtrl,
+                  decoration: InputDecoration(
+                    labelText: _editingLivreId == null
+                        ? 'Titre du livre'
+                        : 'Modifier le titre',
+                  ),
+                ),
+                TextField(
+                  controller: auteurCtrl,
+                  decoration: InputDecoration(
+                    labelText: _editingLivreId == null
+                        ? 'Auteur du livre'
+                        : 'Modifier l’auteur',
+                  ),
+                ),
+                SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: _addOrUpdateLivre,
+                  child: Text(_editingLivreId == null
+                      ? 'Ajouter'
+                      : 'Enregistrer la modification'),
+                ),
               ],
             ),
           ),
@@ -75,15 +107,20 @@ class _LivresScreenState extends State<LivresScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                          icon: Icon(Icons.edit),
-                          onPressed: () {
-                            titreCtrl.text = livre['titre'];
-                            auteurCtrl.text = livre['auteur'];
-                            _addOrUpdateLivre(id: livre['id']);
-                          }),
+                        icon: Icon(Icons.edit),
+                        onPressed: () {
+                          // 🔹 Pré-remplit les champs pour modifier
+                          titreCtrl.text = livre['titre'];
+                          auteurCtrl.text = livre['auteur'];
+                          setState(() {
+                            _editingLivreId = livre['id'];
+                          });
+                        },
+                      ),
                       IconButton(
-                          icon: Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => _deleteLivre(livre['id'])),
+                        icon: Icon(Icons.delete, color: Colors.red),
+                        onPressed: () => _deleteLivre(livre['id']),
+                      ),
                     ],
                   ),
                 );
